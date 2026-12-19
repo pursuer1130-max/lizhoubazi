@@ -1,0 +1,23 @@
+[build-system]
+requires = ["hatchling>=1.26,<2"]
+build-backend = "hatchling.build"
+
+[project]
+name = "guanxiang-divination"
+version = "1.1.0"
+description = "Offline BaZi, I Ching and Meihua calculations for MCP agents"
+readme = "README.md"
+requires-python = ">=3.10"
+dependencies = ["mcp>=1.26,<2"]
+
+[project.urls]
+Repository = "https://github.com/pursuer1130-max/lizhoubazi"
+
+[project.scripts]
+guanxiang-divination = "guanxiang_divination.scripts.mcp_server:main"
+
+[tool.hatch.build.targets.wheel]
+only-include = ["codex-plugin/skills/guanxiang-divination"]
+
+[tool.hatch.build.targets.wheel.sources]
+"codex-plugin/skills/guanxiang-divination" = "guanxiang_divination"

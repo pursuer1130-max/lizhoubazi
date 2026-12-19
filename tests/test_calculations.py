@@ -1,6 +1,8 @@
 """Offline observable checks; run: python -X utf8 tests/test_calculations.py."""
 import importlib.util
+import json
 from pathlib import Path
+import subprocess
 import sys
 import unittest
 
@@ -54,6 +56,56 @@ class CalculationTests(unittest.TestCase):
     def test_no_gender_does_not_invent_luck_cycles(self):
         self.assertNotIn('luck_cycles',d.calculate(birth())['data'])
 
+    def test_date_only_has_no_invented_time_or_luck_cycles(self):
+        result = d.calculate(birth('2005-12-23',time_precision='unknown',gender_convention='male'))['data']
+        self.assertEqual(result['input_clock'],'2005-12-23')
+        self.assertNotIn('normalized_standard_time',result)
+        self.assertNotIn('luck_cycles',result)
+        self.assertNotIn('candidates',result)
+        self.assertEqual({k:v['ganzhi'] for k,v in result['pillars'].items()},
+                         {'year':'乙酉','month':'戊子','day':'辛巳'})
+
+    def test_date_only_lichun_keeps_only_common_day(self):
+        result = d.calculate(birth('2024-02-04',time_precision='unknown'))['data']
+        self.assertEqual(set(result['pillars']),{'day'})
+        before, after = result['candidates']
+        edge = before['end_standard_time_exclusive']
+        self.assertEqual(edge,after['start_standard_time'])
+        self.assertEqual(edge,'2024-02-04T16:27:07')
+        for interval, instant, year in [(before,'2024-02-04T16:27:06','癸卯'),(after,edge,'甲辰')]:
+            pillars = d.calculate(birth(instant,time_precision='second'))['data']['pillars']
+            del pillars['hour']
+            self.assertEqual(pillars['year']['ganzhi'],year)
+            self.assertEqual(interval['pillars'],pillars)
+
+    def test_date_only_late_zi_and_lichun_can_both_split_a_day(self):
+        result = d.calculate(birth('2024-02-04',time_precision='unknown',sect=1))['data']
+        self.assertEqual(result['pillars'],{})
+        morning, afternoon, late = result['candidates']
+        self.assertEqual(morning['end_standard_time_exclusive'],afternoon['start_standard_time'])
+        self.assertEqual(afternoon['end_standard_time_exclusive'],'2024-02-04T23:00:00')
+        self.assertEqual(late['start_standard_time'],'2024-02-04T23:00:00')
+        self.assertEqual(late['end_standard_time_exclusive'],'2024-02-05T00:00:00')
+        self.assertNotEqual(afternoon['pillars']['day'],late['pillars']['day'])
+
+    def test_date_only_dst_can_change_day_and_dependent_ten_gods(self):
+        result = d.calculate(birth('1990-05-17',time_precision='unknown',dst_minutes=60))['data']
+        early, rest = result['candidates']
+        self.assertEqual(early['start_standard_time'],'1990-05-16T23:00:00')
+        self.assertEqual(rest['start_standard_time'],'1990-05-17T00:00:00')
+        self.assertEqual(rest['end_standard_time_exclusive'],'1990-05-17T23:00:00')
+        self.assertEqual(set(result['pillars']),{'year','month'})
+        for key in ('year','month'):
+            self.assertIn('ganzhi',result['pillars'][key])
+            self.assertNotIn('stem_ten_god',result['pillars'][key])
+            self.assertNotIn('branch_ten_gods',result['pillars'][key])
+
+    def test_date_only_year_limits_and_non_month_changing_term(self):
+        for day in ('1901-01-01','2099-12-31','2024-03-20'):
+            with self.subTest(day=day):
+                result = d.calculate(birth(day,time_precision='unknown'))['data']
+                self.assertEqual(set(result['pillars']),{'year','month','day'})
+
     def test_optional_luck_cycles_are_ordered(self):
         cycles = d.calculate(birth(gender_convention='female'))['data']['luck_cycles']['cycles']
         self.assertEqual(len(cycles),8)
@@ -62,7 +114,10 @@ class CalculationTests(unittest.TestCase):
     def test_rejects_unavailable_precision_timezone_and_invalid_dates(self):
         cases = [birth(time_precision='unknown'),birth(utc_offset='-05:00'),birth(calendar='lunar'),
                  birth(dst_minutes=None),birth(time_basis='true_solar'),birth('2005-02-30T08:00:00'),
-                 birth('1899-01-01T08:00:00'),birth(gender_convention='guess'),birth(sect=True)]
+                 birth('1899-01-01T08:00:00'),birth(gender_convention='guess'),birth(sect=True),
+                 birth('2005-12-23'),birth('2023-02-29',time_precision='unknown'),birth(birth_city='未知'),
+                 birth('1901-01-01',time_precision='unknown',dst_minutes=60),
+                 birth('0001-01-01T00:00:00',dst_minutes=60)]
         for case in cases:
             with self.subTest(case=case),self.assertRaises(ValueError):
                 d.calculate(case)
@@ -109,6 +164,36 @@ class CalculationTests(unittest.TestCase):
         for case in cases:
             with self.subTest(case=case),self.assertRaises(ValueError):
                 d.calculate(case)
+
+
+class CommandLineTests(unittest.TestCase):
+    @staticmethod
+    def run_tool(*args, raw=b''):
+        return subprocess.run([sys.executable, d.__file__, *args], input=raw,
+                              capture_output=True, timeout=15)
+
+    def test_stdin_and_file_return_identical_utf8_json(self):
+        path = ROOT / 'examples' / '八字输入示例.json'
+        file_call = self.run_tool('--input',str(path))
+        stdin_call = self.run_tool('--input','-', raw=path.read_text(encoding='utf-8-sig').encode('utf-8-sig'))
+        for call in (file_call,stdin_call):
+            self.assertEqual(call.returncode,0,call.stderr)
+            self.assertEqual(call.stderr,b'')
+            self.assertEqual(json.loads(call.stdout.decode('utf-8'))['data']['birth_city'],'北京')
+        self.assertEqual(file_call.stdout,stdin_call.stdout)
+
+    def test_cli_rejects_ambiguous_or_invalid_input_with_json_error(self):
+        cases = [b'', b'\xff', b'null', b'{"method":"meihua","numbers":[true,2,3]}',
+                 b'{"method":"meihua","numbers":[1,2,3],"numbers":[4,5,6]}',
+                 b'{"method":"meihua","numbers":[1,2,3],"focus":NaN}']
+        for raw in cases + [None]:
+            with self.subTest(raw=raw):
+                call = self.run_tool() if raw is None else self.run_tool('--input','-',raw=raw)
+                self.assertEqual(call.returncode,2)
+                self.assertEqual(call.stdout,b'')
+                error = json.loads(call.stderr.decode('utf-8'))
+                self.assertEqual(error['status'],'error')
+                self.assertTrue(error['message'])
 
 
 if __name__=='__main__':

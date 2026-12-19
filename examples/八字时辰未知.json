@@ -1,0 +1,12 @@
+{
+  "method": "bazi",
+  "calendar": "solar",
+  "birth": "2024-02-04",
+  "time_precision": "unknown",
+  "birth_city": "北京",
+  "utc_offset": "+08:00",
+  "dst_minutes": 0,
+  "time_basis": "civil_standard",
+  "sect": 2,
+  "focus": "演示交节日如何保留候选，虚构测试资料"
+}

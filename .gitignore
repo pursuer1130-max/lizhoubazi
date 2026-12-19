@@ -9,3 +9,5 @@ outputs/
 .DS_Store
 Thumbs.db
 *.log
+dist/
+uv.lock

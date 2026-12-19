@@ -11,6 +11,12 @@
 | 奇门/六壬 | 可靠盘面、起局时刻/时区、流派和问题 | 置闰/拆补、转盘/飞盘等具体口径 | 为凑格式而收集生日 |
 | 择日/堪舆 | 事件用途、候选日期范围/地点，或用户提供空间布局和方位 | 仅实际用到的方位测量/历表 | 精确家庭地址、产权证明 |
 
+## 调用离线脚本
+
+从技能目录执行 `python -X utf8 scripts/divination.py --input -`，通过标准输入写入一个 UTF-8 JSON 对象后关闭输入流。也可用 `--input request.json` 读取本地文件。允许 UTF-8 BOM，拒绝重复键、NaN 和 Infinity。不要把个人资料拼接进 shell 命令或命令行参数。
+
+成功时退出码为 0，标准输出包含 `schema_version`、`tool_version`、`method` 和 `data`。参数、文件或输入有误时退出码为 2，标准错误输出 `{"status":"error","message":"…"}`，此时先纠正输入，不能继续解盘。
+
 ## 八字 helper JSON
 
 ```json
@@ -31,12 +37,25 @@
 
 此例完全虚构，`dst_minutes:0`表示已经核实为标准时的输入示例，不是1990年上海民用夏令时判断。真实历史出生钟表时间应核对当年当地是否夏令时；1990年中国部分月份实行夏令时，不能照抄示例的0。
 
-- `calendar` 仅 `solar` 可进入本版脚本。公历范围1901–2099；出生时间精度须为 `minute` 或 `second`，格式严格 `YYYY-MM-DDTHH:MM:SS`。用户只知时辰时可先在该时辰内对照候选，不能默认为某一精确时刻。
+- `calendar` 仅 `solar` 可进入本版脚本。公历范围1901–2099。已知时间用 `minute` 或 `second`，格式严格 `YYYY-MM-DDTHH:MM:SS`。分钟精度用 `:00` 标记，若交节发生在同一分钟，需核对交节前后两种结果。用户只知时辰时可在该时辰内对照候选，不能默认为某一精确时刻。
 - `utc_offset` 脚本限 `+08:00`。`dst_minutes` 明确为0或60，脚本从出生钟表时间减去该值后计算。非中国或历史地方时须先转换/核验；不可只改offset标签。
 - `time_basis` 脚本限 `civil_standard`；真太阳时和历史地方时需外部可靠换算及工具，不支持即说明。
 - `sect=2` 为 lunar-python 的晚子时日柱口径；`sect=1` 为另一口径。该字段不是用来宣称整套时间规则通用。边界可双盘比较。
 - `gender_convention` 可以是null、`male`、`female`。仅在用户请求大运且愿意选择传统顺逆口径时传入；不推测性别。null时不算大运。选择口径不等于确认用户身份。
 - `focus`/期限/当前处境用于解读，脚本不拿它们计算。年龄、当前城市不能替代出生地点与历史时区。
+
+### 未知时辰
+
+只有公历日期时，将 `time_precision` 设为 `unknown`，`birth` 只写 `YYYY-MM-DD`。虚构示例如下。
+
+```json
+{"method":"bazi","calendar":"solar","birth":"2024-02-04","time_precision":"unknown","birth_city":"北京","utc_offset":"+08:00","dst_minutes":0,"time_basis":"civil_standard","sect":2}
+```
+
+脚本以该钟表日期的完整一天为范围，先减固定的 `dst_minutes` 再计算。若当天切换夏令时或时区不明，请先按当地可靠历史时区资料另行核验，不能套用固定偏移。
+
+- `data.pillars` 只给全天相同的年、月、日柱和其中稳定的字段。日主变化时，十神可能随之变化。未知时辰始终不排时柱、大运。
+- 若遇交节或换日，`data.candidates` 分列各时段的三柱。时间使用东八区标准时，包含 `start_standard_time`，不含 `end_standard_time_exclusive`。例如上面这天跨立春，只有日柱全天一致。按 `sect=1` 还会经过晚子时换日，可能没有全天一致的柱。不可擅选其中一盘。
 
 ## 起卦 helper JSON
 

@@ -1,0 +1,12 @@
+{
+  "mcpServers": {
+    "guanxiang-divination": {
+      "command": "uvx",
+      "args": [
+        "--from",
+        "git+https://github.com/pursuer1130-max/lizhoubazi.git@main",
+        "guanxiang-divination"
+      ]
+    }
+  }
+}
