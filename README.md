@@ -4,6 +4,20 @@
 
 用于传统文化学习、娱乐与自我反思。历法计算的验证范围仅限所选算法和口径。
 
+## 国内 AI 快速入口
+
+| 使用场景 | 直接使用 |
+|---|---|
+| 豆包、DeepSeek、腾讯元宝、Kimi、千问、文心助手、智谱清言、讯飞星火 | 打开[中文短提示词](https://raw.githubusercontent.com/pursuer1130-max/lizhoubazi/main/chat-cn.txt)，复制全文到新对话，再发问题。打不开时用[仓库文本](chat-cn.txt) |
+| 阿里云百炼、腾讯 WorkBuddy 等带技能上传入口的环境 | 下载 [guanxiang-divination.zip](https://raw.githubusercontent.com/pursuer1130-max/lizhoubazi/main/downloads/guanxiang-divination.zip)，包内根目录含 `SKILL.md` |
+| Qwen Code、Kimi Code CLI、TRAE 国内版、CodeBuddy、通义灵码等 | 见[国内 Agent 安装、MCP 设置与试用示例](docs/china-agents.md) |
+
+```sh
+npx skills add pursuer1130-max/lizhoubazi --skill guanxiang-divination -a qwen-code kimi-code-cli trae-cn codebuddy lingma
+```
+
+可只保留实际使用的客户端标识。网页聊天版直接使用上面的中文提示词。
+
 ## 从 GitHub 调用
 
 [技能入口](codex-plugin/skills/guanxiang-divination/SKILL.md) · [纯聊天提示词](https://raw.githubusercontent.com/pursuer1130-max/lizhoubazi/main/portable/通用系统提示词.md) · [MCP 配置](examples/mcp.json) · [风水与布局技能](https://github.com/pursuer1130-max/bujun-fengshui-layout)
